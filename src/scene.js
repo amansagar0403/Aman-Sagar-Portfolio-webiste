@@ -17,7 +17,7 @@ const GROUND = [BLUSH, RASPBERRY, NAVY, BLUSH, RASPBERRY, NAVY, NAVY, RASPBERRY]
 const WIDE = [[0.02, -0.29, 0.84], [0, -0.53, 1], [0.82, 0, 0.72], [0.93, -0.1, 0.7], [0.8, -0.02, 0.8], [0.78, 0, 0.8], [0.78, -0.06, 0.76], [0, 0.32, 1]];
 // On upright screens shapes fill whatever space the words leave, so only their
 // proportions are listed: half the height, and half the width.
-const REACH = [[1.09, 0.9], [1, 1], [0.9, 1.12], [0.72, 1.3], [1.08, 0.95], [0.62, 1.12], [1.14, 1], [1, 1]];
+const REACH = [[1.09, 0.9], [1, 1], [0.9, 1.12], [0.84, 1.3], [1.08, 0.95], [0.62, 1.12], [1.14, 1], [1, 1]];
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -356,6 +356,7 @@ export async function start(canvas, page, src, cubes) {
   camera.position.z = 1 / Math.tan((15 * Math.PI) / 180); // z = 0 is 2 units tall.
 
   const root = document.documentElement;
+  const bar = document.querySelector('meta[name=theme-color]'); // The phone's address bar.
   const chapters = [...page.querySelectorAll('[data-shape]')].map((el) => ({ el, shape: SHAPES.indexOf(el.dataset.shape) }));
   const sheets = [...page.querySelectorAll('.sheet')];
   // Words fade out while the cubes are in the air, so the two never fight.
@@ -439,6 +440,7 @@ export async function start(canvas, page, src, cubes) {
 
     ground.copy(grounds[from]).lerp(grounds[to], smooth(clamp((t - 0.25) / 0.5)));
     root.style.setProperty('--ground', `rgb(${[ground.r, ground.g, ground.b].map((c) => Math.round(c * 255)).join()})`);
+    if (Math.abs(target - pos) < 0.02) bar?.setAttribute('content', `#${ground.getHexString('')}`);
     root.style.setProperty('--ink', ground.r * 0.3 + ground.g * 0.6 + ground.b * 0.1 > 0.5 ? NAVY : WHITE);
 
     words.forEach((list, n) => {

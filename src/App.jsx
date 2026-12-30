@@ -47,6 +47,14 @@ function useOnSheet() {
       removeEventListener('resize', check);
     };
   }, []);
+  // The scrollbar belongs to the page itself, so it is told through a class there.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('on-sheet', on);
+    // Chrome can leave the scrollbar in its old colours. Swapping between these two
+    // values, which look the same on this page, makes it build a new one.
+    root.style.overflowY = on ? 'scroll' : 'auto';
+  }, [on]);
   return on;
 }
 
@@ -81,6 +89,8 @@ export default function App() {
         <a href="#contact">Contact</a>
         <a className="cv" href={resume} {...outside}>Résumé</a>
       </nav>
+
+      <a className={onSheet ? 'float on-sheet' : 'float'} href={resume} {...outside}>Résumé</a>
 
       <header className="hero" data-shape="face">
         <h1 data-words><span>Aman</span> <span>Sagar</span></h1>
