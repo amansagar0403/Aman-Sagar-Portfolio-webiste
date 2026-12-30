@@ -8,7 +8,7 @@ const outside = { target: '_blank', rel: 'noreferrer' };
 // The page is complete without the 3D scene. It loads afterwards, and if it can't
 // run (no WebGL), the plain photo and text stay.
 function useScene(canvas, page) {
-  const [live, setLive] = useState(false);
+  const [state, setState] = useState(); // 'live' with 3D, 'plain' without
   useEffect(() => {
     let stop;
     let cancelled = false;
@@ -18,15 +18,15 @@ function useScene(canvas, page) {
         if (!dispose) return;
         if (cancelled) return dispose();
         stop = dispose;
-        setLive(true);
+        setState('live');
       })
-      .catch(() => {});
+      .catch(() => cancelled || setState('plain'));
     return () => {
       cancelled = true;
       stop?.();
     };
   }, [canvas, page]);
-  return live;
+  return state;
 }
 
 // The nav turns dark while a white section is behind it.
@@ -75,11 +75,11 @@ function CopyEmail() {
 export default function App() {
   const page = useRef(null);
   const canvas = useRef(null);
-  const live = useScene(canvas, page);
+  const scene = useScene(canvas, page);
   const onSheet = useOnSheet();
 
   return (
-    <div ref={page} className={live ? 'live' : undefined}>
+    <div ref={page} className={scene}>
       <a className="skip" href="#work">Skip to work</a>
       <canvas ref={canvas} aria-hidden="true" />
       <nav aria-label="Sections" className={onSheet ? 'on-sheet' : undefined}>
