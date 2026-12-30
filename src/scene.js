@@ -30,7 +30,7 @@ const vertex = /* glsl */ `
   attribute float id;
 
   uniform sampler2D photo, letters;
-  uniform float N, time, jam, phase, t, intro, aspect, shockAge;
+  uniform float N, time, jam, phase, t, intro, aspect, shockAge, shockSpeed;
   uniform int from, to;
   uniform vec3 placeA, placeB, shock, mouse;
   uniform vec2 turn;
@@ -231,7 +231,7 @@ const vertex = /* glsl */ `
     r = r * rotX(near * (rnd.x - 0.5) * 2.2) * rotY(near * (rnd.y - 0.5) * 2.2);
     if (shockAge < 1.6) {
       vec2 d = p.xy - shock.xy;
-      float ring = exp(-pow((length(d) - shockAge * 1.7) * 6.0, 2.0)) * (1.0 - shockAge / 1.6);
+      float ring = exp(-pow((length(d) - shockAge * shockSpeed) * 6.0, 2.0)) * (1.0 - shockAge / 1.6);
       p.z += ring * (0.3 + 0.5 * rnd.x);
       p.xy += normalize(d + 0.0001) * ring * 0.16 * rnd.y;
       r = r * rotX(ring * 3.0 * (rnd.x - 0.5)) * rotY(ring * 3.0 * (rnd.z - 0.5));
@@ -345,7 +345,7 @@ export async function start(canvas, page, src, cubes) {
   const v = (value) => ({ value });
   const u = {
     photo: v(photo), letters: v(letters), N: v(N), time: v(0), jam: v(1), phase: v(0), t: v(0), intro: v(0), aspect: v(1),
-    from: v(0), to: v(0), placeA: v(new Vector3()), placeB: v(new Vector3()), shock: v(new Vector3()), shockAge: v(9),
+    from: v(0), to: v(0), placeA: v(new Vector3()), placeB: v(new Vector3()), shock: v(new Vector3()), shockAge: v(9), shockSpeed: v(1.7),
     mouse: v(new Vector3(9, 9, 0)), turn: v({ x: 0, y: 0 }), cut: v(0.5), px: v(500),
   };
   const material = new ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: u });
@@ -417,6 +417,7 @@ export async function start(canvas, page, src, cubes) {
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     camera.aspect = u.aspect.value = w / h;
+    u.shockSpeed.value = tall ? 0.75 : 1.7; // The portrait is smaller on phones, so the ripple is slower.
     if (tall) u.aspect.value = w / h / 0.62;
     camera.updateProjectionMatrix();
     // Slow, so only when the layout changes, not each time a phone hides its address bar.
