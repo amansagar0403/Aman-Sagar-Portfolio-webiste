@@ -8,10 +8,11 @@ const outside = { target: '_blank', rel: 'noreferrer' };
 // The page is complete without the 3D scene. It loads afterwards, and if it can't
 // run (no WebGL), the plain photo and text stay.
 function useScene(canvas, page) {
-  const [state, setState] = useState(); // 'live' with 3D, 'plain' without
+  const [state, setState] = useState(); // 'live' with 3D, 'plain' without, 'slow' while still waiting
   useEffect(() => {
     let stop;
     let cancelled = false;
+    const slow = setTimeout(() => setState((now) => now || 'slow'), 3000);
     import('./scene.js')
       .then(({ start }) => (cancelled ? null : start(canvas.current, page.current, portrait)))
       .then((dispose) => {
@@ -23,6 +24,7 @@ function useScene(canvas, page) {
       .catch(() => cancelled || setState('plain'));
     return () => {
       cancelled = true;
+      clearTimeout(slow);
       stop?.();
     };
   }, [canvas, page]);
@@ -94,7 +96,9 @@ export default function App() {
 
       <header className="hero" data-shape="face">
         <h1 data-words><span>Aman</span> <span>Sagar</span></h1>
-        <img className="still" src={portraitStill} width="1024" height="1024" alt="Aman Sagar laughing, in a striped shirt" />
+        <div className="still" role="img" aria-label="Aman Sagar laughing, in a striped shirt">
+          {(scene === 'plain' || scene === 'slow') && <img src={portraitStill} width="1024" height="1024" alt="" />}
+        </div>
         <div className="intro" data-words>
           <p className="title">Software engineer, backend</p>
           <p>I build banking services at Oracle Financial Services, and I’ve co-authored four papers on computer vision.</p>
@@ -109,10 +113,10 @@ export default function App() {
         <section id="work" className="speed" data-shape="flow" data-speed aria-labelledby="speed-title">
           <div className="pin">
             <h2 id="speed-title" className="sr">I cut one banking service’s response time from 20 minutes to a few seconds</h2>
-            <div className="clock" data-words aria-hidden="true">
+            <div className="clock" data-words data-done="true" aria-hidden="true">
               <p className="before">One banking service took</p>
               <p className="after">I got it down to a few</p>
-              <strong data-clock>20:00</strong>
+              <strong data-clock>seconds</strong>
               <p className="why">I optimised the database integration behind it. It runs in production at Oracle Financial Services.</p>
             </div>
           </div>

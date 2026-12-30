@@ -1,11 +1,11 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/mona-sans/wdth.css';
+import { hydrateRoot, createRoot } from 'react-dom/client';
 import './styles.css';
 import App from './App.jsx';
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+const root = document.getElementById('root');
+const app = <StrictMode><App /></StrictMode>;
+
+// The built page already contains its HTML (see scripts/prerender.js); in dev it doesn't.
+if (root.firstElementChild) hydrateRoot(root, app);
+else createRoot(root).render(app);

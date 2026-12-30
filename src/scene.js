@@ -285,7 +285,7 @@ const fragment = /* glsl */ `
   }`;
 
 // Fill the closing words with cubes: draw them once, then place one cube per square.
-function spell(lines, N, half) {
+function spell(lines, N) {
   const c = document.createElement('canvas');
   c.width = 1400; c.height = 760 * lines.length;
   const x = c.getContext('2d', { willReadFrequently: true });
@@ -306,7 +306,8 @@ function spell(lines, N, half) {
       if (px[(Math.floor(y) * c.width + Math.floor(u)) * 4 + 3] > 127) spots.push([u, y]);
     }
   }
-  const scale = half / 700, mid = (size * 0.95 * lines.length) / 2;
+  const scale = 1 / 700, // The words are 2 units wide; place() sizes them.
+     mid = (size * 0.95 * lines.length) / 2;
   const data = new Float32Array(N * N * 4);
   spots.sort(() => Math.random() - 0.5);
   for (let i = 0; i < Math.min(spots.length, N * N); i++) {
@@ -320,7 +321,7 @@ export async function start(canvas, page, src, cubes) {
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const N = cubes || (Math.min(innerWidth, innerHeight) <= 600 ? 96 : 128); // Cubes per side.
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-  const [photo] = await Promise.all([new TextureLoader().loadAsync(src), document.fonts?.load("800 100px 'Mona Sans Variable'")]);
+  const [photo] = await Promise.all([new TextureLoader().loadAsync(src), document.fonts?.load("800 100px 'Mona Sans Variable'", 'Let’s talk')]);
   photo.anisotropy = renderer.capabilities.getMaxAnisotropy();
   photo.premultiplyAlpha = false;
 
@@ -366,13 +367,23 @@ export async function start(canvas, page, src, cubes) {
   const grounds = GROUND.map((g) => new Color().setStyle(g, ''));
   const ground = new Color();
   const pointer = { x: 0, y: 0, on: 0 };
+  // Changing a style makes the browser recalculate the page, so skip repeats.
+  const written = new Map();
+  const write = (el, name, value) => {
+    let seen = written.get(el);
+    if (!seen) written.set(el, (seen = {}));
+    if (seen[name] === value) return;
+    seen[name] = value;
+    el.style.setProperty(name, value);
+  };
   const room = SHAPES.map(() => [0, 1]);
   let lighter = null; // Set if this scene hands over to one with fewer cubes.
+  let spelt = null, drawn = '';
   let w = 0, h = 0, tall = false, ratio = 1, frame = 0, last = 0, began = 0, pos = 0, slow = 0, said = '';
 
   const place = (k, out) => {
     const a = w / h;
-    if (k === 7) return out.set(0, tall ? 0.42 : 0.32, 1);
+    if (k === 7) return out.set(0, tall ? 0.42 : 0.32, a * (tall ? 0.88 : 0.86));
     if (tall && k === 1) return out.set(0, -0.42, 0.62);
     if (tall) {
       const [top, bottom] = room[k];
@@ -408,8 +419,12 @@ export async function start(canvas, page, src, cubes) {
     camera.aspect = u.aspect.value = w / h;
     if (tall) u.aspect.value = w / h / 0.62;
     camera.updateProjectionMatrix();
-    letters.image.data = spell(tall ? ['Let’s', 'talk'] : ['Let’s talk'], N, (w / h) * (tall ? 0.88 : 0.86));
-    letters.needsUpdate = true;
+    // Slow, so only when the layout changes, not each time a phone hides its address bar.
+    if (spelt !== tall) {
+      spelt = tall;
+      letters.image.data = spell(tall ? ['Let’s', 'talk'] : ['Let’s talk'], N);
+      letters.needsUpdate = true;
+    }
   };
 
   // Which chapter we are in, as a number: 2.5 is halfway between chapters 2 and 3.
@@ -439,13 +454,18 @@ export async function start(canvas, page, src, cubes) {
     const t = pos - i, from = chapters[i].shape, to = chapters[j].shape;
 
     ground.copy(grounds[from]).lerp(grounds[to], smooth(clamp((t - 0.25) / 0.5)));
-    root.style.setProperty('--ground', `rgb(${[ground.r, ground.g, ground.b].map((c) => Math.round(c * 255)).join()})`);
-    if (Math.abs(target - pos) < 0.02) bar?.setAttribute('content', `#${ground.getHexString('')}`);
-    root.style.setProperty('--ink', ground.r * 0.3 + ground.g * 0.6 + ground.b * 0.1 > 0.5 ? NAVY : WHITE);
+    write(root, '--ground', `rgb(${[ground.r, ground.g, ground.b].map((c) => Math.round(c * 255)).join()})`);
+    const hex = `#${ground.getHexString('')}`;
+    if (Math.abs(target - pos) < 0.02 && bar && bar.content !== hex) bar.content = hex;
+    write(root, '--ink', ground.r * 0.3 + ground.g * 0.6 + ground.b * 0.1 > 0.5 ? NAVY : WHITE);
 
     words.forEach((list, n) => {
       const seen = still ? 1 : smooth(clamp((0.4 - Math.abs(target - n)) / 0.16));
-      for (const el of list) { el.style.opacity = seen; el.style.setProperty('--seen', seen.toFixed(3)); el.style.pointerEvents = seen < 0.3 ? 'none' : ''; }
+      for (const el of list) {
+        write(el, 'opacity', seen.toFixed(3));
+        write(el, '--seen', seen.toFixed(3));
+        write(el, 'pointer-events', seen < 0.3 ? 'none' : 'auto');
+      }
     });
 
     // The 20-minute story follows the scroll through its own chapter.
@@ -458,6 +478,11 @@ export async function start(canvas, page, src, cubes) {
 
     // Nothing to draw while a white section covers the whole window.
     if (sheets.some((el) => { const r = el.getBoundingClientRect(); return r.top <= 0 && r.bottom >= h; })) return;
+
+    // Reduced motion: one picture per chapter is enough.
+    const view = `${pos} ${w} ${h} ${pointer.on ? pointer.x : ''}`;
+    if (still && view === drawn) return;
+    drawn = view;
 
     // Slow device: draw fewer pixels first, then use fewer cubes.
     slow = mix(slow, Math.min(real, 0.2), 0.03);
@@ -492,13 +517,19 @@ export async function start(canvas, page, src, cubes) {
 
   const move = (e) => { if (fine) { pointer.x = e.clientX; pointer.y = e.clientY; pointer.on = 1; } };
   const leave = () => { pointer.on = 0; };
-  const press = (e) => {
-    if (still || e.target.closest('a, button, .sheet')) return;
+  // iPhones don't send "click" for plain areas, so watch for a short tap instead.
+  let down = null;
+  const press = (e) => { down = e.isPrimary ? [e.clientX, e.clientY] : null; };
+  const release = (e) => {
+    const tap = down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 10;
+    down = null;
+    if (!tap || still || e.target.closest?.('a, button, .sheet')) return;
     u.shock.value.set(((e.clientX / w) * 2 - 1) * (w / h), 1 - (e.clientY / h) * 2, 0);
     u.shockAge.value = 0;
   };
   addEventListener('pointermove', move, { passive: true });
-  addEventListener('click', press);
+  addEventListener('pointerdown', press);
+  addEventListener('pointerup', release);
   root.addEventListener('pointerleave', leave);
   addEventListener('resize', resize);
   resize();
@@ -508,7 +539,8 @@ export async function start(canvas, page, src, cubes) {
   function stop() {
     cancelAnimationFrame(frame);
     removeEventListener('pointermove', move);
-    removeEventListener('click', press);
+    removeEventListener('pointerdown', press);
+    removeEventListener('pointerup', release);
     root.removeEventListener('pointerleave', leave);
     removeEventListener('resize', resize);
     geometry.dispose(); material.dispose(); photo.dispose(); letters.dispose();

@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes the site to `build/`.
+`npm run build` writes the site to `build/`, then fills in the page's HTML so it can be read before JavaScript runs.
 
 ## Change it
 
